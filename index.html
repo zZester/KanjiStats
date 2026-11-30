@@ -260,6 +260,7 @@ h1{margin:0;font-size:42px;font-weight:700;letter-spacing:.1em;line-height:1.1}
 </div>
 <section class="hist" id="hist">
  <div class="hh"><b>Progress history</b><button class="btn" id="resetHist">Reset history</button></div>
+ <div class="seg" id="histRange" role="group" aria-label="History range"><button data-hr="all" class="on">All time</button><button data-hr="6">Last 6 months</button><button data-hr="1">Last month</button></div>
  <div class="leg"><span><i style="background:var(--accent)"></i>Total kanji known</span><span><i style="background:var(--known)"></i>Known in top 1000</span></div>
  <div class="chart" id="chart"></div>
  <div class="hnote" id="hnote"></div>
@@ -331,7 +332,24 @@ function snapshot(){
  if(hist.length&&hist[hist.length-1].d===e.d)hist[hist.length-1]=e;else hist.push(e);
  saveH();
 }
+let histRange='all';
+try{const r=localStorage.getItem('kanji-garden-histrange');if(r==='6'||r==='1')histRange=r}catch(e){}
+function rangeCut(m){
+ const d=new Date(),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()-m);
+ d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));
+ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
 function drawChart(){
+ document.querySelectorAll('#histRange button').forEach(b=>b.classList.toggle('on',b.dataset.hr===histRange));
+ if(histRange==='all'||!hist.length){drawChartFor(hist);return}
+ const m=+histRange,cut=rangeCut(m),label=m===1?'in the last month':'in the last '+m+' months';
+ let L=hist.filter(e=>e.d>=cut);
+ const prior=[...hist].reverse().find(e=>e.d<cut);
+ if(prior)L=[Object.assign({},prior,{d:cut})].concat(L);
+ if(L.length<2){$('chart').innerHTML='';$('hnote').textContent='Not enough snapshots '+label+' yet. Import on another day to see changes.';return}
+ drawChartFor(L,label);
+}
+function drawChartFor(hist,label){
  const ch=$('chart'),note=$('hnote');
  if(!hist.length){ch.innerHTML='';note.textContent='Import your kanji to start tracking. Each import on a new day adds a point.';return}
  if(hist.length<2){ch.innerHTML='';note.textContent='First snapshot saved on '+hist[0].d+' with '+hist[0].t+' kanji. Import an updated list on another day to see your growth.';return}
@@ -349,7 +367,7 @@ function drawChart(){
  g+='<text x="'+L+'" y="'+(H-8)+'" style="fill:var(--mute);font-size:11px">'+hist[0].d+'</text><text x="'+(W-R)+'" y="'+(H-8)+'" text-anchor="end" style="fill:var(--mute);font-size:11px">'+hist[hist.length-1].d+'</text>';
  ch.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Progress history chart" style="width:100%;height:auto;display:block">'+g+series('t','var(--accent)','gA')+series('a','var(--known)','gB')+'</svg>';
  const first=hist[0],last=hist[hist.length-1],days=Math.round((t1-t0)/864e5),dl=last.t-first.t;
- note.textContent=(dl>=0?'+':'')+dl+' kanji over '+days+' day'+(days===1?'':'s')+' since '+first.d+'.';
+ note.textContent=label?(dl>=0?'+':'')+dl+' kanji '+label+'.':(dl>=0?'+':'')+dl+' kanji over '+days+' day'+(days===1?'':'s')+' since '+first.d+'.';
 }
 function render(){
  const k=x=>known.has(x.c);
@@ -729,6 +747,12 @@ $('msearch').addEventListener('input',e=>{msq=normQ(e.target.value);renderCatalo
  if(CATALOG.length)$('mcredit').classList.remove('hide');
  if(!$('mcat').classList.contains('hide')&&!$('manga').classList.contains('hide'))renderCatalog();
 }).catch(()=>{});
+$('histRange').addEventListener('click',e=>{
+ const b=e.target.closest('[data-hr]');if(!b)return;
+ histRange=b.dataset.hr;
+ try{localStorage.setItem('kanji-garden-histrange',histRange)}catch(err){}
+ drawChart();
+});
 </script>
 </body>
 </html>
